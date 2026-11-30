@@ -199,7 +199,7 @@ jobs:
           host: ${{ needs.deploy_target.outputs.mode == 'arm64-smoke' && needs.deploy_target.outputs.smoke_host || env.REMOTE_HOST || vars.REMOTE_HOST }}
           username: ${{ vars.REMOTE_USER }}
           key: ${{ secrets.REMOTE_SSH_KEY }}
-          envs: ECR_REGISTRY,ECR_REPOSITORY,ECR_NAME,IMAGE_TAG,ECR_TOKEN,TARGET_PLATFORM,DEPLOYMENT_MODE
+          envs: ECR_REGISTRY,ECR_REPOSITORY,ECR_NAME,IMAGE_TAG,ECR_TOKEN,TARGET_PLATFORM
           script: |
             # Login to AWS ECR using temporary token from GitHub Actions
             echo ${ECR_TOKEN} | docker login --username AWS --password-stdin ${ECR_REGISTRY}
@@ -222,16 +222,6 @@ jobs:
               exit 1
             fi
 
-            if [ "$DEPLOYMENT_MODE" = arm64-smoke ]; then
-              smoke_name="${{ env.NAME }}-arm64-smoke"
-              if docker container inspect "$smoke_name" >/dev/null 2>&1; then
-                docker rm -f "$smoke_name" || exit 1
-              fi
-              docker run --name "$smoke_name" -d \
-                -p "${{ env.OUT_PORT }}:${{ env.PORT }}" "${IMAGE_URI}"
-              exit $?
-            fi
-
             if [ "$(docker ps -a --format '{{.Names}}' | grep -c ${{ env.PREV_NAME }})" -gt 0 ]; then
               docker rm -f ${{ env.PREV_NAME }}
             fi
@@ -247,7 +237,6 @@ jobs:
             # docker container prune --force
         env:
           TARGET_PLATFORM: ${{ needs.deploy_target.outputs.platform }}
-          DEPLOYMENT_MODE: ${{ needs.deploy_target.outputs.mode }}
           ECR_REGISTRY: ${{ steps.login-pf-aws-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ vars.AWS_ECR_REPOSITORY }}
           ECR_NAME: ${{ env.ECR_NAME }}
